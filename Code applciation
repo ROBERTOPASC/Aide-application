@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Upload, Play, X, Sparkles, ChevronDown, ChevronUp, Search, Star, Sun, Moon, History, Save, Share2, Trash2, Copy, Check, Settings, TrendingUp, Grid, List } from 'lucide-react';
+import { Upload, Play, X, Sparkles, ChevronDown, ChevronUp, Search, Star, Sun, Moon, History, Save, Share2, Trash2, Copy, Check, Settings, TrendingUp, Grid, List, BookOpen, FolderOpen, Shuffle, FolderPlus, Folder, Plus, Download } from 'lucide-react';
 
 // ============================================================================
 // UTILITAIRES
@@ -136,6 +136,123 @@ const getCategoryColor = (rubriqueId) => {
 };
 
 // ============================================================================
+// TEMPLATES PRÉDÉFINIS
+// ============================================================================
+
+const TEMPLATES = [
+  {
+    id: 'portrait-artistique',
+    name: '🎨 Portrait artistique',
+    description: 'Portrait avec style artistique et éclairage professionnel',
+    selections: {
+      // Ces clés sont des exemples - elles seront adaptées dynamiquement
+      portrait: 'Portrait',
+      'soft-lighting': 'Soft lighting',
+      'professional': 'Professional photography',
+      'bokeh': 'Bokeh background',
+      'golden-hour': 'Golden hour'
+    },
+    poids: {
+      portrait: 1,
+      'soft-lighting': 2,
+      'professional': 3,
+      'bokeh': 4,
+      'golden-hour': 5
+    }
+  },
+  {
+    id: 'paysage-naturel',
+    name: '🏞️ Paysage naturel',
+    description: 'Paysage naturel avec lumière naturelle',
+    selections: {
+      landscape: 'Landscape',
+      nature: 'Nature',
+      mountains: 'Mountains',
+      'blue-hour': 'Blue hour',
+      'wide-angle': 'Wide angle',
+      'cinematic': 'Cinematic',
+      '8k': '8K resolution'
+    },
+    poids: {
+      landscape: 1,
+      nature: 2,
+      mountains: 3,
+      'blue-hour': 4,
+      'wide-angle': 5,
+      'cinematic': 6,
+      '8k': 7
+    }
+  },
+  {
+    id: 'action-dynamique',
+    name: '⚡ Scène d\'action dynamique',
+    description: 'Scène d\'action avec mouvement et énergie',
+    selections: {
+      action: 'Action scene',
+      dynamic: 'Dynamic pose',
+      motion: 'Motion blur',
+      energy: 'High energy',
+      dramatic: 'Dramatic lighting',
+      'fast-shutter': 'Fast shutter speed'
+    },
+    poids: {
+      action: 1,
+      dynamic: 2,
+      motion: 3,
+      energy: 4,
+      dramatic: 5,
+      'fast-shutter': 6
+    }
+  },
+  {
+    id: 'ambiance-nocturne',
+    name: '🌙 Ambiance nocturne',
+    description: 'Scène de nuit avec éclairage ambiant',
+    selections: {
+      night: 'Night scene',
+      moonlight: 'Moonlight',
+      'city-lights': 'City lights',
+      neon: 'Neon lighting',
+      stars: 'Starry sky',
+      'long-exposure': 'Long exposure',
+      atmospheric: 'Atmospheric',
+      moody: 'Moody'
+    },
+    poids: {
+      night: 1,
+      moonlight: 2,
+      'city-lights': 3,
+      neon: 4,
+      stars: 5,
+      'long-exposure': 6,
+      atmospheric: 7,
+      moody: 8
+    }
+  },
+  {
+    id: 'vintage-retro',
+    name: '🎭 Style vintage/rétro',
+    description: 'Style rétro avec esthétique vintage',
+    selections: {
+      vintage: 'Vintage style',
+      retro: 'Retro aesthetic',
+      'film-grain': 'Film grain',
+      'sepia-tone': 'Sepia tone',
+      'old-photo': 'Old photograph',
+      nostalgic: 'Nostalgic'
+    },
+    poids: {
+      vintage: 1,
+      retro: 2,
+      'film-grain': 3,
+      'sepia-tone': 4,
+      'old-photo': 5,
+      nostalgic: 6
+    }
+  }
+];
+
+// ============================================================================
 // COMPOSANT PRINCIPAL
 // ============================================================================
 
@@ -159,6 +276,18 @@ export default function MidjourneyPromptGenerator() {
   const [draggedItem, setDraggedItem] = useState(null);
   const [viewMode, setViewMode] = useState('list'); // 'list' ou 'grid'
   
+  // Nouveaux états pour les fonctionnalités
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [showProjects, setShowProjects] = useState(false);
+  const [savedProjects, setSavedProjects] = useState([]);
+  const [projectName, setProjectName] = useState('');
+  const [showCollections, setShowCollections] = useState(false);
+  const [collections, setCollections] = useState([]);
+  const [newCollectionName, setNewCollectionName] = useState('');
+  const [showVariations, setShowVariations] = useState(false);
+  const [variations, setVariations] = useState([]);
+  const [copiedVariation, setCopiedVariation] = useState(null);
+  
   const fileInputRef = useRef(null);
   
   // Charger les données sauvegardées
@@ -166,10 +295,14 @@ export default function MidjourneyPromptGenerator() {
     const savedFavoris = localStorage.getItem('midjourney_favoris');
     const savedHistorique = localStorage.getItem('midjourney_historique');
     const savedDarkMode = localStorage.getItem('midjourney_darkmode');
+    const savedProjects = localStorage.getItem('midjourney_projects');
+    const savedCollections = localStorage.getItem('midjourney_collections');
     
     if (savedFavoris) setFavoris(JSON.parse(savedFavoris));
     if (savedHistorique) setHistorique(JSON.parse(savedHistorique));
     if (savedDarkMode) setDarkMode(JSON.parse(savedDarkMode));
+    if (savedProjects) setSavedProjects(JSON.parse(savedProjects));
+    if (savedCollections) setCollections(JSON.parse(savedCollections));
   }, []);
   
   // Sauvegarder les favoris
@@ -186,6 +319,16 @@ export default function MidjourneyPromptGenerator() {
   useEffect(() => {
     localStorage.setItem('midjourney_darkmode', JSON.stringify(darkMode));
   }, [darkMode]);
+  
+  // Sauvegarder les projets
+  useEffect(() => {
+    localStorage.setItem('midjourney_projects', JSON.stringify(savedProjects));
+  }, [savedProjects]);
+  
+  // Sauvegarder les collections
+  useEffect(() => {
+    localStorage.setItem('midjourney_collections', JSON.stringify(collections));
+  }, [collections]);
   
   // Lecture de fichiers
   const readTextFile = (file) => {
@@ -381,6 +524,240 @@ export default function MidjourneyPromptGenerator() {
     a.click();
   };
   
+  // ============================================================================
+  // FONCTIONS TEMPLATES
+  // ============================================================================
+  
+  const chargerTemplate = (template) => {
+    if (!structureData) {
+      setError('⚠️ Veuillez d\'abord charger un fichier');
+      return;
+    }
+    
+    // Trouver les termes correspondants dans structureData
+    const newSelections = {};
+    const newPoids = {};
+    let keyIndex = 0;
+    
+    Object.values(template.selections).forEach((termName, index) => {
+      // Chercher le terme dans la structure
+      Object.entries(structureData).forEach(([rubId, rubData]) => {
+        Object.entries(rubData.sous_rubriques).forEach(([sousId, sousData]) => {
+          sousData.termes.forEach((terme, termeIdx) => {
+            if (terme.nom.toLowerCase().includes(termName.toLowerCase()) || 
+                termName.toLowerCase().includes(terme.nom.toLowerCase())) {
+              const key = `${rubId}_${sousId}_${termeIdx}`;
+              if (!newSelections[key]) {
+                newSelections[key] = terme.nom;
+                newPoids[key] = index + 1;
+                keyIndex++;
+              }
+            }
+          });
+        });
+      });
+    });
+    
+    setSelections(newSelections);
+    setPoids(newPoids);
+    setPromptGenere('');
+    setShowTemplates(false);
+    setError('');
+  };
+  
+  // ============================================================================
+  // FONCTIONS PROJETS
+  // ============================================================================
+  
+  const sauvegarderProjet = () => {
+    if (!projectName.trim()) {
+      setError('⚠️ Veuillez entrer un nom de projet');
+      return;
+    }
+    
+    if (Object.keys(selections).length === 0) {
+      setError('⚠️ Aucune sélection à sauvegarder');
+      return;
+    }
+    
+    const newProject = {
+      id: Date.now().toString(),
+      name: projectName.trim(),
+      selections: selections,
+      poids: poids,
+      timestamp: new Date().toISOString(),
+      nbSelections: Object.keys(selections).length
+    };
+    
+    setSavedProjects([newProject, ...savedProjects]);
+    setProjectName('');
+    setError('');
+    alert(`✅ Projet "${newProject.name}" sauvegardé !`);
+  };
+  
+  const chargerProjet = (project) => {
+    setSelections(project.selections);
+    setPoids(project.poids);
+    setPromptGenere('');
+    setShowProjects(false);
+    setError('');
+  };
+  
+  const supprimerProjet = (projectId) => {
+    if (confirm('Êtes-vous sûr de vouloir supprimer ce projet ?')) {
+      setSavedProjects(savedProjects.filter(p => p.id !== projectId));
+    }
+  };
+  
+  // ============================================================================
+  // FONCTIONS COLLECTIONS
+  // ============================================================================
+  
+  const creerCollection = () => {
+    if (!newCollectionName.trim()) {
+      setError('⚠️ Veuillez entrer un nom de collection');
+      return;
+    }
+    
+    const newCollection = {
+      id: Date.now().toString(),
+      name: newCollectionName.trim(),
+      termeKeys: [],
+      timestamp: new Date().toISOString()
+    };
+    
+    setCollections([newCollection, ...collections]);
+    setNewCollectionName('');
+    setError('');
+  };
+  
+  const ajouterTermeACollection = (collectionId, termeKey, termeName) => {
+    setCollections(collections.map(col => {
+      if (col.id === collectionId) {
+        if (!col.termeKeys.includes(termeKey)) {
+          return {
+            ...col,
+            termeKeys: [...col.termeKeys, termeKey],
+            termeNames: [...(col.termeNames || []), termeName]
+          };
+        }
+      }
+      return col;
+    }));
+  };
+  
+  const retirerTermeDeCollection = (collectionId, termeKey) => {
+    setCollections(collections.map(col => {
+      if (col.id === collectionId) {
+        const index = col.termeKeys.indexOf(termeKey);
+        return {
+          ...col,
+          termeKeys: col.termeKeys.filter(k => k !== termeKey),
+          termeNames: (col.termeNames || []).filter((_, i) => i !== index)
+        };
+      }
+      return col;
+    }));
+  };
+  
+  const appliquerCollection = (collection) => {
+    const newSelections = { ...selections };
+    const newPoids = { ...poids };
+    let currentMaxPoids = Math.max(...Object.values(poids), 0);
+    
+    collection.termeKeys.forEach((key, index) => {
+      if (!newSelections[key] && collection.termeNames && collection.termeNames[index]) {
+        newSelections[key] = collection.termeNames[index];
+        newPoids[key] = currentMaxPoids + index + 1;
+      }
+    });
+    
+    setSelections(newSelections);
+    setPoids(newPoids);
+    setPromptGenere('');
+    setShowCollections(false);
+  };
+  
+  const supprimerCollection = (collectionId) => {
+    if (confirm('Êtes-vous sûr de vouloir supprimer cette collection ?')) {
+      setCollections(collections.filter(c => c.id !== collectionId));
+    }
+  };
+  
+  // ============================================================================
+  // FONCTIONS VARIATIONS
+  // ============================================================================
+  
+  const genererVariations = () => {
+    if (!promptGenere) {
+      setError('⚠️ Veuillez d\'abord générer un prompt');
+      return;
+    }
+    
+    const termes = promptGenere.split(',').map(t => t.trim());
+    const newVariations = [];
+    
+    // Dictionnaire de synonymes/variations
+    const synonymes = {
+      'golden hour': ['blue hour', 'magic hour', 'twilight'],
+      'soft lighting': ['dramatic lighting', 'natural lighting', 'studio lighting'],
+      'bokeh': ['shallow depth of field', 'defocused background', 'blurred background'],
+      'portrait': ['headshot', 'close-up portrait', 'environmental portrait'],
+      'landscape': ['vista', 'panorama', 'scenic view'],
+      'cinematic': ['movie-like', 'film style', 'cinematic composition'],
+      '8k': ['4k', 'high resolution', 'ultra detailed'],
+      'professional': ['high-end', 'expert', 'studio quality'],
+      'vintage': ['retro', 'classic', 'old-style'],
+      'moody': ['atmospheric', 'dramatic', 'dark mood'],
+      'night': ['evening', 'after dark', 'nighttime'],
+      'action': ['dynamic', 'motion', 'movement']
+    };
+    
+    // Générer 5 variations
+    for (let i = 0; i < 5; i++) {
+      const variation = [...termes];
+      
+      // Remplacer 1-2 termes aléatoirement
+      const nbRemplacements = Math.random() > 0.5 ? 2 : 1;
+      
+      for (let j = 0; j < nbRemplacements; j++) {
+        const indexToReplace = Math.floor(Math.random() * variation.length);
+        const termeOriginal = variation[indexToReplace].toLowerCase();
+        
+        // Chercher un synonyme
+        let replaced = false;
+        for (const [key, syns] of Object.entries(synonymes)) {
+          if (termeOriginal.includes(key)) {
+            const randomSyn = syns[Math.floor(Math.random() * syns.length)];
+            variation[indexToReplace] = randomSyn;
+            replaced = true;
+            break;
+          }
+        }
+        
+        // Si pas de synonyme trouvé, réorganiser
+        if (!replaced && variation.length > 2) {
+          const randomIndex = Math.floor(Math.random() * variation.length);
+          const temp = variation[indexToReplace];
+          variation[indexToReplace] = variation[randomIndex];
+          variation[randomIndex] = temp;
+        }
+      }
+      
+      newVariations.push(variation.join(', '));
+    }
+    
+    setVariations(newVariations);
+    setShowVariations(true);
+    setError('');
+  };
+  
+  const copierVariation = (variation, index) => {
+    navigator.clipboard.writeText(variation);
+    setCopiedVariation(index);
+    setTimeout(() => setCopiedVariation(null), 2000);
+  };
+  
   // Drag and drop pour réorganiser les poids
   const handleDragStart = (key) => {
     setDraggedItem(key);
@@ -486,6 +863,37 @@ export default function MidjourneyPromptGenerator() {
               Générateur de Prompts Midjourney
             </h1>
             <div className="flex-1 flex justify-end gap-2">
+              <button
+                onClick={() => setShowTemplates(!showTemplates)}
+                className={`p-2 rounded-lg ${cardBg} hover:bg-opacity-80 transition-colors`}
+                title="Templates"
+              >
+                <BookOpen size={20} className={textSecondary} />
+              </button>
+              <button
+                onClick={() => setShowProjects(!showProjects)}
+                className={`p-2 rounded-lg ${cardBg} hover:bg-opacity-80 transition-colors relative`}
+                title="Projets"
+              >
+                <FolderOpen size={20} className={textSecondary} />
+                {savedProjects.length > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-blue-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                    {savedProjects.length}
+                  </span>
+                )}
+              </button>
+              <button
+                onClick={() => setShowCollections(!showCollections)}
+                className={`p-2 rounded-lg ${cardBg} hover:bg-opacity-80 transition-colors relative`}
+                title="Collections"
+              >
+                <Folder size={20} className={textSecondary} />
+                {collections.length > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-green-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                    {collections.length}
+                  </span>
+                )}
+              </button>
               <button
                 onClick={() => setDarkMode(!darkMode)}
                 className={`p-2 rounded-lg ${cardBg} hover:bg-opacity-80 transition-colors`}
@@ -799,6 +1207,317 @@ export default function MidjourneyPromptGenerator() {
           </div>
         )}
         
+        {/* TEMPLATES MODAL */}
+        {showTemplates && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className={`${cardBg} rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] overflow-hidden`}>
+              <div className={`p-6 border-b ${borderClass}`}>
+                <div className="flex items-center justify-between">
+                  <h3 className={`text-xl font-bold ${textClass} flex items-center gap-2`}>
+                    <BookOpen size={24} />
+                    📚 Bibliothèque de Templates
+                  </h3>
+                  <button
+                    onClick={() => setShowTemplates(false)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    <X size={24} />
+                  </button>
+                </div>
+              </div>
+              
+              <div className="p-6 overflow-y-auto max-h-[60vh]">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {TEMPLATES.map((template) => (
+                    <div
+                      key={template.id}
+                      className={`p-4 ${darkMode ? 'bg-gray-700' : 'bg-slate-50'} rounded-lg border-2 ${darkMode ? 'border-gray-600' : 'border-slate-200'} hover:border-blue-400 transition-all cursor-pointer`}
+                      onClick={() => chargerTemplate(template)}
+                    >
+                      <h4 className={`font-bold ${textClass} mb-2 flex items-center gap-2`}>
+                        {template.name}
+                      </h4>
+                      <p className={`text-sm ${textSecondary} mb-3`}>
+                        {template.description}
+                      </p>
+                      <div className="flex items-center justify-between">
+                        <span className={`text-xs ${textSecondary}`}>
+                          {Object.keys(template.selections).length} termes
+                        </span>
+                        <button
+                          className="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white text-sm rounded-lg transition-colors"
+                        >
+                          Charger
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        
+        {/* PROJETS MODAL */}
+        {showProjects && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className={`${cardBg} rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] overflow-hidden`}>
+              <div className={`p-6 border-b ${borderClass}`}>
+                <div className="flex items-center justify-between">
+                  <h3 className={`text-xl font-bold ${textClass} flex items-center gap-2`}>
+                    <FolderOpen size={24} />
+                    💾 Mes Projets
+                  </h3>
+                  <button
+                    onClick={() => setShowProjects(false)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    <X size={24} />
+                  </button>
+                </div>
+              </div>
+              
+              <div className="p-6 overflow-y-auto max-h-[60vh]">
+                {/* Sauvegarder nouveau projet */}
+                <div className={`p-4 ${darkMode ? 'bg-gray-700' : 'bg-blue-50'} rounded-lg mb-6`}>
+                  <h4 className={`font-semibold ${textClass} mb-3`}>
+                    Sauvegarder le projet actuel
+                  </h4>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Nom du projet..."
+                      value={projectName}
+                      onChange={(e) => setProjectName(e.target.value)}
+                      className={`flex-1 px-3 py-2 ${darkMode ? 'bg-gray-600 text-gray-100 border-gray-500' : 'bg-white border-slate-300'} border rounded-lg focus:ring-2 focus:ring-blue-500`}
+                    />
+                    <button
+                      onClick={sauvegarderProjet}
+                      className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-lg transition-colors flex items-center gap-2"
+                    >
+                      <Save size={18} />
+                      Sauvegarder
+                    </button>
+                  </div>
+                </div>
+                
+                {/* Liste des projets */}
+                {savedProjects.length === 0 ? (
+                  <p className={textSecondary}>Aucun projet sauvegardé</p>
+                ) : (
+                  <div className="space-y-3">
+                    {savedProjects.map((project) => (
+                      <div
+                        key={project.id}
+                        className={`p-4 ${darkMode ? 'bg-gray-700' : 'bg-slate-50'} rounded-lg flex items-center justify-between`}
+                      >
+                        <div className="flex-1">
+                          <h4 className={`font-semibold ${textClass}`}>
+                            {project.name}
+                          </h4>
+                          <div className={`text-sm ${textSecondary} mt-1`}>
+                            {project.nbSelections} sélections • {new Date(project.timestamp).toLocaleDateString('fr-FR')} à {new Date(project.timestamp).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => chargerProjet(project)}
+                            className="px-3 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors flex items-center gap-2"
+                          >
+                            <Download size={16} />
+                            Charger
+                          </button>
+                          <button
+                            onClick={() => supprimerProjet(project.id)}
+                            className="px-3 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+        
+        {/* COLLECTIONS MODAL */}
+        {showCollections && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className={`${cardBg} rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] overflow-hidden`}>
+              <div className={`p-6 border-b ${borderClass}`}>
+                <div className="flex items-center justify-between">
+                  <h3 className={`text-xl font-bold ${textClass} flex items-center gap-2`}>
+                    <Folder size={24} />
+                    📁 Mes Collections
+                  </h3>
+                  <button
+                    onClick={() => setShowCollections(false)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    <X size={24} />
+                  </button>
+                </div>
+              </div>
+              
+              <div className="p-6 overflow-y-auto max-h-[60vh]">
+                {/* Créer nouvelle collection */}
+                <div className={`p-4 ${darkMode ? 'bg-gray-700' : 'bg-green-50'} rounded-lg mb-6`}>
+                  <h4 className={`font-semibold ${textClass} mb-3`}>
+                    Créer une nouvelle collection
+                  </h4>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Nom de la collection..."
+                      value={newCollectionName}
+                      onChange={(e) => setNewCollectionName(e.target.value)}
+                      className={`flex-1 px-3 py-2 ${darkMode ? 'bg-gray-600 text-gray-100 border-gray-500' : 'bg-white border-slate-300'} border rounded-lg focus:ring-2 focus:ring-green-500`}
+                    />
+                    <button
+                      onClick={creerCollection}
+                      className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white font-semibold rounded-lg transition-colors flex items-center gap-2"
+                    >
+                      <Plus size={18} />
+                      Créer
+                    </button>
+                  </div>
+                </div>
+                
+                {/* Liste des collections */}
+                {collections.length === 0 ? (
+                  <p className={textSecondary}>Aucune collection créée</p>
+                ) : (
+                  <div className="space-y-3">
+                    {collections.map((collection) => (
+                      <div
+                        key={collection.id}
+                        className={`p-4 ${darkMode ? 'bg-gray-700' : 'bg-slate-50'} rounded-lg`}
+                      >
+                        <div className="flex items-center justify-between mb-3">
+                          <div className="flex-1">
+                            <h4 className={`font-semibold ${textClass} flex items-center gap-2`}>
+                              <FolderPlus size={18} />
+                              {collection.name}
+                            </h4>
+                            <div className={`text-sm ${textSecondary} mt-1`}>
+                              {collection.termeKeys.length} terme(s)
+                            </div>
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => appliquerCollection(collection)}
+                              className="px-3 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-colors flex items-center gap-2"
+                              disabled={collection.termeKeys.length === 0}
+                            >
+                              <Download size={16} />
+                              Appliquer
+                            </button>
+                            <button
+                              onClick={() => supprimerCollection(collection.id)}
+                              className="px-3 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        </div>
+                        
+                        {/* Liste des termes dans la collection */}
+                        {collection.termeNames && collection.termeNames.length > 0 && (
+                          <div className={`mt-2 pt-2 border-t ${borderClass}`}>
+                            <div className="flex flex-wrap gap-2">
+                              {collection.termeNames.map((name, idx) => (
+                                <span
+                                  key={idx}
+                                  className={`px-2 py-1 text-xs ${darkMode ? 'bg-gray-600' : 'bg-white'} rounded-lg flex items-center gap-1`}
+                                >
+                                  {name}
+                                  <button
+                                    onClick={() => retirerTermeDeCollection(collection.id, collection.termeKeys[idx])}
+                                    className="text-red-500 hover:text-red-700"
+                                  >
+                                    <X size={12} />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+        
+        {/* VARIATIONS MODAL */}
+        {showVariations && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className={`${cardBg} rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] overflow-hidden`}>
+              <div className={`p-6 border-b ${borderClass}`}>
+                <div className="flex items-center justify-between">
+                  <h3 className={`text-xl font-bold ${textClass} flex items-center gap-2`}>
+                    <Shuffle size={24} />
+                    🎲 Variations du Prompt
+                  </h3>
+                  <button
+                    onClick={() => setShowVariations(false)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    <X size={24} />
+                  </button>
+                </div>
+              </div>
+              
+              <div className="p-6 overflow-y-auto max-h-[60vh]">
+                <div className="space-y-3">
+                  {variations.map((variation, index) => (
+                    <div
+                      key={index}
+                      className={`p-4 ${darkMode ? 'bg-gray-700' : 'bg-slate-50'} rounded-lg flex items-start gap-3`}
+                    >
+                      <span className={`font-bold ${textSecondary} min-w-[2rem] mt-1`}>
+                        #{index + 1}
+                      </span>
+                      <p className={`flex-1 ${textClass} text-sm font-mono`}>{variation}</p>
+                      <button
+                        onClick={() => copierVariation(variation, index)}
+                        className={`px-3 py-2 ${
+                          copiedVariation === index ? 'bg-green-500' : 'bg-blue-500 hover:bg-blue-600'
+                        } text-white rounded-lg transition-colors flex items-center gap-2`}
+                      >
+                        {copiedVariation === index ? (
+                          <>
+                            <Check size={16} />
+                            Copié
+                          </>
+                        ) : (
+                          <>
+                            <Copy size={16} />
+                            Copier
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                
+                <button
+                  onClick={genererVariations}
+                  className="w-full mt-4 px-4 py-3 bg-purple-500 hover:bg-purple-600 text-white font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
+                >
+                  <Shuffle size={20} />
+                  Régénérer les variations
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+        
         {/* INTERFACE D'AIDE - RUBRIQUES */}
         {aideActive && filteredStructure && (
           <div className="space-y-6">
@@ -875,15 +1594,41 @@ export default function MidjourneyPromptGenerator() {
                                           <span className={`font-medium ${textClass} text-sm`}>
                                             {terme.id}. {terme.nom}
                                           </span>
-                                          <button
-                                            onClick={() => toggleFavori(termeKey)}
-                                            className={`transition-colors ${
-                                              isFavori ? 'text-yellow-500' : 'text-gray-300 hover:text-yellow-500'
-                                            }`}
-                                            title={isFavori ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                                          >
-                                            <Star size={16} className={isFavori ? 'fill-current' : ''} />
-                                          </button>
+                                          <div className="flex items-center gap-1">
+                                            {collections.length > 0 && (
+                                              <div className="relative group">
+                                                <button
+                                                  className="text-gray-400 hover:text-green-500 transition-colors"
+                                                  title="Ajouter à une collection"
+                                                >
+                                                  <FolderPlus size={16} />
+                                                </button>
+                                                <div className="hidden group-hover:block absolute right-0 top-6 z-30 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg min-w-[150px]">
+                                                  {collections.map(col => (
+                                                    <button
+                                                      key={col.id}
+                                                      onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        ajouterTermeACollection(col.id, termeKey, terme.nom);
+                                                      }}
+                                                      className={`w-full text-left px-3 py-2 text-sm ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-100'} ${textClass}`}
+                                                    >
+                                                      {col.name}
+                                                    </button>
+                                                  ))}
+                                                </div>
+                                              </div>
+                                            )}
+                                            <button
+                                              onClick={() => toggleFavori(termeKey)}
+                                              className={`transition-colors ${
+                                                isFavori ? 'text-yellow-500' : 'text-gray-300 hover:text-yellow-500'
+                                              }`}
+                                              title={isFavori ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                                            >
+                                              <Star size={16} className={isFavori ? 'fill-current' : ''} />
+                                            </button>
+                                          </div>
                                         </div>
                                         {terme.description && (
                                           <p className={`text-xs ${textSecondary} mt-1 leading-relaxed`}>
@@ -981,6 +1726,13 @@ export default function MidjourneyPromptGenerator() {
                     )}
                   </button>
                   <button
+                    onClick={genererVariations}
+                    className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors"
+                  >
+                    <Shuffle size={18} />
+                    Générer 5 variantes
+                  </button>
+                  <button
                     onClick={exporterPrompt}
                     className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-colors"
                   >
@@ -997,7 +1749,7 @@ export default function MidjourneyPromptGenerator() {
                         alert('Lien copié !');
                       }
                     }}
-                    className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors"
+                    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg transition-colors"
                   >
                     <Share2 size={18} />
                     Partager
@@ -1038,6 +1790,10 @@ export default function MidjourneyPromptGenerator() {
                 <li>📜 Historique des 10 derniers prompts</li>
                 <li>👁️ Prévisualisation en temps réel</li>
                 <li>💾 Export multi-format</li>
+                <li>📚 Templates par style (5 prédéfinis)</li>
+                <li>💾 Système de projets sauvegardés</li>
+                <li>🎲 Générateur de variantes automatiques</li>
+                <li>📁 Collections personnalisées de termes</li>
               </ul>
             </div>
           </div>
